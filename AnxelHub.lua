@@ -3314,30 +3314,54 @@ function Menu.playRift(gui)
 	end)
 end
 
-Menu.INTRO_FILE = "AnxelHub/anxel_intro.webm" -- đặt trong thư mục workspace của executor
-Menu.INTRO_URL = "https://raw.githubusercontent.com/anyeuemnhat/Anxel-Hub/main/anxel_intro.webm" -- hoặc link tải trực tiếp file webm (tải 1 lần rồi lưu lại)
+-- Intro bằng ảnh khung hình: chạy được trên máy không phát được video (vd. Arceus X Neo).
+Menu.PACK_URL = "https://raw.githubusercontent.com/anyeuemnhat/Anxel-Hub/main/anxel_intro.bin"
+Menu.PACK_SIZE = 1461461
+Menu.PACK = { { "s1.jpg", 43041 }, { "s2.jpg", 109664 }, { "s3.jpg", 128670 }, { "s4.jpg", 134313 }, { "s5.jpg", 128395 }, { "s6.jpg", 121734 }, { "s7.jpg", 120384 }, { "s8.jpg", 119899 }, { "s9.jpg", 136588 }, { "s10.jpg", 77736 }, { "title.png", 326607 }, { "audio.ogg", 14430 } }
 
----Phát video intro. false = không phát được, dùng intro vẽ bằng Frame.
-function Menu.playVideo(gui)
+---Tải gói 1 lần, tách ra workspace, trả về asset id theo tên. Lỗi thì error().
+function Menu.loadPack(toAsset)
+	local dir = "AnxelHub/intro2"
+	local function intact(file)
+		local path = dir .. "/" .. file[1]
+		return isfile(path) and #readfile(path) == file[2]
+	end
+	local complete = true
+	for _, file in ipairs(Menu.PACK) do
+		complete = complete and intact(file)
+	end
+	if not complete then
+		local data = game:HttpGet(Menu.PACK_URL)
+		assert(#data == Menu.PACK_SIZE, "gói tải về sai dung lượng: " .. #data)
+		for _, folder in ipairs({ "AnxelHub", dir }) do
+			if makefolder and isfolder and not isfolder(folder) then
+				makefolder(folder)
+			end
+		end
+		local at = 1
+		for _, file in ipairs(Menu.PACK) do
+			writefile(dir .. "/" .. file[1], string.sub(data, at, at + file[2] - 1))
+			at += file[2]
+		end
+	end
+	local ids = {}
+	for _, file in ipairs(Menu.PACK) do
+		assert(intact(file), "file hỏng: " .. file[1])
+		ids[file[1]] = toAsset(dir .. "/" .. file[1])
+	end
+	return ids
+end
+
+---false = không chạy được, dùng intro vẽ bằng Frame.
+function Menu.playFrames(gui)
 	local toAsset = getcustomasset or getsynasset
-	if not (toAsset and isfile and writefile) then
-		warn("[Anxel] Executor không hỗ trợ getcustomasset/writefile, dùng intro dự phòng")
+	if not (toAsset and isfile and readfile and writefile) then
+		warn("[Anxel] Executor thiếu hàm file, dùng intro dự phòng")
 		return false
 	end
-	local ok, id = pcall(function()
-		if not isfile(Menu.INTRO_FILE) then
-			assert(Menu.INTRO_URL ~= "", "chưa có file " .. Menu.INTRO_FILE)
-			if makefolder and isfolder and not isfolder("AnxelHub") then
-				makefolder("AnxelHub")
-			end
-			local data = game:HttpGet(Menu.INTRO_URL)
-			assert(string.sub(data, 1, 4) == "\26\69\223\163", "link không trả về file webm")
-			writefile(Menu.INTRO_FILE, data)
-		end
-		return toAsset(Menu.INTRO_FILE)
-	end)
+	local ok, ids = pcall(Menu.loadPack, toAsset)
 	if not ok then
-		warn("[Anxel] Intro video:", id)
+		warn("[Anxel] Intro:", ids)
 		return false
 	end
 
@@ -3351,46 +3375,108 @@ function Menu.playVideo(gui)
 		})
 	end
 	local back = screen(50, 0)
-	local video = create("VideoFrame", {
+	local stage = create("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(1, 1),
+		Size = UDim2.fromOffset(1024, 576),
 		BackgroundTransparency = 1,
-		Looped = false,
-		Volume = 0.6,
 		ZIndex = 51,
 		Parent = gui,
 	})
-	create("UIAspectRatioConstraint", { AspectRatio = 16 / 9, Parent = video })
+	local fit = create("UIScale", { Parent = stage })
 
-	local set = pcall(function()
-		video.Video = id
+	local sheets = {}
+	for i = 1, 10 do
+		sheets[i] = create("ImageLabel", {
+			Position = UDim2.fromOffset(0, 32),
+			Size = UDim2.fromOffset(1024, 512),
+			BackgroundTransparency = 1,
+			Image = ids["s" .. i .. ".jpg"],
+			ImageRectSize = Vector2.new(512, 256),
+			ImageTransparency = 1,
+			Parent = stage,
+		})
+	end
+	local boxX, boxY, boxW, boxH = 511, 295, 698, 147
+	local title = create("ImageLabel", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(boxX, boxY),
+		Size = UDim2.fromOffset(boxW, boxH),
+		BackgroundTransparency = 1,
+		Image = ids["title.png"],
+		ImageTransparency = 1,
+		ZIndex = 2,
+		Parent = stage,
+	})
+
+	-- nạp sẵn ảnh (chờ tối đa 6 giây)
+	local ready, failed = false, false
+	task.spawn(function()
+		pcall(function()
+			local list = { title }
+			for _, sheet in ipairs(sheets) do
+				table.insert(list, sheet)
+			end
+			game:GetService("ContentProvider"):PreloadAsync(list, function(_, status)
+				failed = failed or status == Enum.AssetFetchStatus.Failure
+			end)
+		end)
+		ready = true
 	end)
-	local limit = os.clock() + 4
-	while set and gui.Parent and not video.IsLoaded and os.clock() < limit do
+	local limit = os.clock() + 6
+	while gui.Parent and not ready and os.clock() < limit do
 		task.wait()
 	end
-	if not (set and video.IsLoaded) then
-		warn("[Anxel] Video không tải được, dùng intro dự phòng")
-		video:Destroy()
+	if failed then
+		warn("[Anxel] Ảnh khung hình không tải được, dùng intro dự phòng")
+		stage:Destroy()
 		back:Destroy()
 		return false
 	end
 
-	local done = false
-	video.Ended:Connect(function()
-		done = true
+	local sound = create("Sound", { Volume = 0.6, Parent = gui })
+	pcall(function()
+		sound.SoundId = ids["audio.ogg"]
+		sound:Play()
 	end)
-	video:Play()
-	limit = os.clock() + 4.5 -- video dài 3.8 giây
-	while gui.Parent and not done and os.clock() < limit do
+
+	local start = os.clock()
+	local current
+	while gui.Parent do
+		local t = os.clock() - start
+		if t >= 3.85 then
+			break
+		end
+		local view = workspaceService.CurrentCamera.ViewportSize
+		fit.Scale = math.min(view.X / 1024, view.Y / 576)
+
+		local index = math.min(math.floor(t * 20), 75)
+		local sheet, cell = sheets[index // 8 + 1], index % 8
+		sheet.ImageRectOffset = Vector2.new((cell % 2) * 512, (cell // 2) * 256)
+		if sheet ~= current then
+			sheet.ImageTransparency = 0
+			if current then
+				current.ImageTransparency = 1
+			end
+			current = sheet
+		end
+
+		local k = math.clamp((t - 0.56) / 0.3, 0, 1)
+		k = k * k * (3 - 2 * k)
+		if t > 2.55 and t < 3.05 then
+			k *= 0.72 + 0.18 * math.sin(t * 55)
+		end
+		local zoom = 1 + 0.035 * math.max(0, 1 - (t - 0.56) / 3)
+		title.ImageTransparency = 1 - k
+		title.Size = UDim2.fromOffset(boxW * zoom, boxH * zoom)
 		task.wait()
 	end
 
 	local cover = screen(52, 1)
 	tween(cover, 0.25, { BackgroundTransparency = 0 })
 	task.wait(0.25)
-	video:Destroy()
+	sound:Destroy()
+	stage:Destroy()
 	back:Destroy()
 	tween(cover, 0.35, { BackgroundTransparency = 1 })
 	task.delay(0.4, function()
@@ -3438,7 +3524,7 @@ local function keyGate()
 		Parent = brand,
 	})
 	-- hiệu ứng xé không gian, chạy xong mới hiện thẻ key
-	if not Menu.playVideo(gui) then
+	if not Menu.playFrames(gui) then
 		Menu.playRift(gui)
 	end
 	if not gui.Parent then
