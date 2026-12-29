@@ -3316,8 +3316,8 @@ end
 
 -- Intro bằng ảnh khung hình: chạy được trên máy không phát được video (vd. Arceus X Neo).
 Menu.PACK_URL = "https://raw.githubusercontent.com/anyeuemnhat/Anxel-Hub/main/anxel_intro.bin"
-Menu.PACK_SIZE = 1461461
-Menu.PACK = { { "s1.jpg", 43041 }, { "s2.jpg", 109664 }, { "s3.jpg", 128670 }, { "s4.jpg", 134313 }, { "s5.jpg", 128395 }, { "s6.jpg", 121734 }, { "s7.jpg", 120384 }, { "s8.jpg", 119899 }, { "s9.jpg", 136588 }, { "s10.jpg", 77736 }, { "title.png", 326607 }, { "audio.ogg", 14430 } }
+Menu.PACK_SIZE = 1467232
+Menu.PACK = { { "s1.jpg", 48812 }, { "s2.jpg", 109664 }, { "s3.jpg", 128670 }, { "s4.jpg", 134313 }, { "s5.jpg", 128395 }, { "s6.jpg", 121734 }, { "s7.jpg", 120384 }, { "s8.jpg", 119899 }, { "s9.jpg", 136588 }, { "s10.jpg", 77736 }, { "title.png", 326607 }, { "audio.ogg", 14430 } }
 
 ---Tải gói 1 lần, tách ra workspace, trả về asset id theo tên. Lỗi thì error().
 function Menu.loadPack(toAsset)
