@@ -166226,9 +166226,8 @@ setreadonly(gg, true)
 	t1113.fn18()
 
 	Window:Notify({
-		Title = "Script Đã Tải Xong",
-		Text = fn9("Thank For Used Kasumi Hub"),
-		Image = "rbxassetid://109312391453397",
+		Title = "Sub cho AnLe depchai",
+		Text = fn9("Thank For Used Anxel Hub"),
 		Duration = 5,
 	})
 
